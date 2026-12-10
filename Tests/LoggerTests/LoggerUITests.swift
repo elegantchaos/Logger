@@ -7,6 +7,7 @@ import Logger
 import Testing
 
 #if canImport(SwiftUI)
+  import ChaosTesting
   @testable import LoggerUI
 
   /// Regression tests for the SwiftUI-facing logger channel watcher.
@@ -22,7 +23,7 @@ import Testing
         releasedWatcher = watcher
         await Task.yield()
       }
-      try await waitUntil { releasedWatcher == nil }
+      await waitUntil { releasedWatcher == nil }
       await manager.shutdown()
     }
 
@@ -33,9 +34,9 @@ import Testing
       let first = ChannelWatcher(manager: manager)
       let second = ChannelWatcher(manager: manager)
       let channel = Channel("multiple-watchers", manager: manager)
-      try await waitUntil { first.channels.count == 1 && second.channels.count == 1 }
+      await waitUntil { first.channels.count == 1 && second.channels.count == 1 }
       channel.enabled = true
-      try await waitUntil { first.allEnabled && second.allEnabled }
+      await waitUntil { first.allEnabled && second.allEnabled }
       await manager.shutdown()
     }
 
@@ -56,7 +57,7 @@ import Testing
       let watcher = ChannelWatcher(manager: manager)
       let first = Channel("alpha.Shared", manager: manager)
       let second = Channel("beta.Shared", manager: manager)
-      try await waitUntil { watcher.channels.count == 2 }
+      await waitUntil { watcher.channels.count == 2 }
       #expect(watcher.channels.map(\.displayName) == ["alpha.Shared", "beta.Shared"])
       first.shutdown()
       second.shutdown()
@@ -70,12 +71,12 @@ import Testing
       let watcher = ChannelWatcher(manager: manager)
       let first = Channel("Example.Shared", manager: manager)
       let second = Channel("Example.Shared", manager: manager)
-      try await waitUntil { watcher.channels.count == 1 }
+      await waitUntil { watcher.channels.count == 1 }
       watcher.setEnabled(true, for: first.id)
       #expect(first.enabled == true)
       #expect(second.enabled == true)
       second.enabled = false
-      try await waitUntil { watcher.channels.first?.isEnabled == false }
+      await waitUntil { watcher.channels.first?.isEnabled == false }
       #expect(first.enabled == false)
       await manager.shutdown()
     }
@@ -86,7 +87,7 @@ import Testing
       let manager = Manager(settings: TestSettings())
       let watcher = ChannelWatcher(manager: manager)
       let channel = Channel("action", manager: manager)
-      try await waitUntil { watcher.channels.count == 1 }
+      await waitUntil { watcher.channels.count == 1 }
       watcher.setEnabled(true, for: channel.id)
       #expect(channel.enabled == true)
       watcher.setAllEnabled(false)
@@ -101,7 +102,7 @@ import Testing
       let actions = RecordingActions()
       let watcher = ChannelWatcher(manager: manager, actions: actions)
       let channel = Channel("routed", manager: manager)
-      try await waitUntil { watcher.channels.count == 1 }
+      await waitUntil { watcher.channels.count == 1 }
 
       watcher[enabled: channel.id] = true
       watcher.allEnabled = true
@@ -126,7 +127,7 @@ import Testing
       let watcher = ChannelWatcher(manager: manager)
       let onByDefault = Channel("reset-on", default: .enabled, manager: manager)
       let offByDefault = Channel("reset-off", manager: manager)
-      try await waitUntil { watcher.channels.count == 2 }
+      await waitUntil { watcher.channels.count == 2 }
       #expect(watcher.isAtDefaults == true)
 
       watcher.setAllEnabled(false)
@@ -147,7 +148,7 @@ import Testing
       let watcher = ChannelWatcher(manager: manager)
       let first = Channel("mixed-first", manager: manager)
       let second = Channel("mixed-second", manager: manager)
-      try await waitUntil { watcher.channels.count == 2 }
+      await waitUntil { watcher.channels.count == 2 }
       watcher[enabled: first.id] = true
 
       #expect(watcher.anyEnabled == true)
@@ -165,7 +166,7 @@ import Testing
       let watcher = ChannelWatcher(manager: manager)
       let first = Channel("controls-first", manager: manager)
       let second = Channel("controls-second", manager: manager)
-      try await waitUntil { watcher.channels.count == 2 }
+      await waitUntil { watcher.channels.count == 2 }
 
       watcher[enabled: first.id] = true
       #expect(first.enabled == true)
@@ -194,13 +195,13 @@ import Testing
         }
       }
 
-      try await waitUntil { watcher.channels.count == 1 }
+      await waitUntil { watcher.channels.count == 1 }
       #expect(watcher.channels[0].name == "watcher-test")
       #expect(watcher.channels[0].isEnabled == false)
 
       channel.enabled = true
 
-      try await waitUntil { watcher.channels.first?.isEnabled == true }
+      await waitUntil { watcher.channels.first?.isEnabled == true }
       #expect(watcher.allEnabled)
     }
 
@@ -212,25 +213,6 @@ import Testing
       #expect(String(localized: .resetChannels) == "Reset to Defaults")
     }
 
-    /// Polls until `predicate` succeeds, or throws after ten seconds; slow CI simulators need
-    /// the margin, and a passing predicate returns at once.
-    private func waitUntil(
-      timeoutNanoseconds: UInt64 = 10_000_000_000,
-      intervalNanoseconds: UInt64 = 10_000_000,
-      predicate: @escaping @MainActor () -> Bool
-    ) async throws {
-      let deadline = ContinuousClock.now + .nanoseconds(Int(timeoutNanoseconds))
-      while ContinuousClock.now < deadline {
-        if predicate() {
-          return
-        }
-
-        try await Task.sleep(nanoseconds: intervalNanoseconds)
-      }
-
-      Issue.record("Timed out waiting for predicate to become true.")
-      throw CancellationError()
-    }
   }
 
   /// Channel actions that record the changes requested of them.

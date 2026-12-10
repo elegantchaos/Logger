@@ -30,7 +30,9 @@ let package = Package(
     ),
   ],
 
-  dependencies: [],
+  dependencies: [
+    .package(url: "https://github.com/elegantchaos/ChaosTesting.git", from: "2.0.0")
+  ],
 
   targets: [
     .target(
@@ -53,6 +55,10 @@ let package = Package(
       dependencies: [
         "Logger",
         "LoggerUI",
+        // ChaosTesting's helpers are only used by the SwiftUI-backed tests, which Linux skips.
+        .product(
+          name: "ChaosTesting", package: "ChaosTesting",
+          condition: .when(platforms: [.macOS, .macCatalyst, .iOS, .tvOS, .watchOS])),
       ]
     ),
   ]
